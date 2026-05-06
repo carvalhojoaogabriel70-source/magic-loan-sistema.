@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Master Admin - Magic Loan</title>
+    <style>
+        :root {
+            --bg: #050505;
+            --card: #111;
+            --accent: #00d4ff;
+            --gold: #ffaa00;
+            --green: #00ff88;
+            --text: #e0e0e0;
+            --border: rgba(255,255,255,0.1);
+        }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
+        
+        #login-admin { 
+            position: fixed; top:0; left:0; width:100%; height:100%; 
+            background: var(--bg); display: flex; flex-direction: column; 
+            align-items: center; justify-content: center; z-index: 9999; 
+        }
+
+        .glass-card { 
+            background: var(--card); border: 1px solid var(--border); 
+            padding: 25px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+            margin-bottom: 20px;
+        }
+
+        .grid-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 30px; }
+        .stat-item { text-align: center; border-left: 3px solid var(--gold); }
+        .stat-item h3 { margin: 0; font-size: 0.75rem; color: #888; text-transform: uppercase; }
+        .stat-item p { margin: 5px 0; font-size: 1.5rem; font-weight: bold; color: var(--gold); }
+
+        table { width: 100%; border-collapse: collapse; background: #161616; border-radius: 10px; overflow: hidden; }
+        th { background: #222; padding: 15px; text-align: left; font-size: 0.75rem; color: #aaa; text-transform: uppercase; }
+        td { padding: 15px; border-bottom: 1px solid #222; }
+
+        .btn { padding: 10px 20px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        .btn-adm { background: var(--gold); color: #000; }
+        .btn-del { background: rgba(255, 75, 43, 0.1); color: #ff4b2b; border: 1px solid #ff4b2b; }
+        .btn-del:hover { background: #ff4b2b; color: #fff; }
+
+        input { background: #1a1a1a; border: 1px solid var(--border); padding: 12px; color: #fff; border-radius: 10px; margin-bottom: 10px; width: 250px; outline: none; }
+        .check-group { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 0.9rem; color: #888; margin-top: 5px; cursor: pointer; }
+        
+        .status-dot { height: 8px; width: 8px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+    </style>
+</head>
+<body>
+
+<div id="login-admin">
+    <div class="glass-card" style="text-align: center; width: 320px;">
+        <h2 style="color: var(--gold); margin-bottom: 20px;">Acesso Adriana Master</h2>
+        <input type="text" id="adm-user" placeholder="Usuário Adriana">
+        <input type="password" id="adm-pass" placeholder="Senha Master">
+        <label class="check-group">
+            <input type="checkbox" id="adm-keep"> Manter conectado
+        </label>
+        <button class="btn btn-adm" onclick="tentarLoginAdmin()" style="width: 100%; margin-top: 20px;">ENTRAR</button>
+    </div>
+</div>
+
+<div id="conteudo-master" style="max-width: 1100px; margin: 0 auto; display:none;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h1 style="color: var(--gold);">Painel de Controle Master 👑</h1>
+        <button class="btn" onclick="logoutAdmin()" style="background: transparent; color: #ff4b2b; border: 1px solid #ff4b2b;">Sair</button>
+    </div>
+
+    <div class="grid-stats">
+        <div class="glass-card stat-item"><h3>Vendas Hoje</h3><p id="total-hoje">R$ 0,00</p></div>
+        <div class="glass-card stat-item"><h3>Vendas no Mês</h3><p id="total-mes">R$ 0,00</p></div>
+        <div class="glass-card stat-item" style="border-left-color: var(--green);"><h3>Destaque do Mês</h3><p id="top-vendedor">---</p></div>
+    </div>
+
+    <div class="glass-card">
+        <h3>Usuários, Senhas e Status</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Usuário / Status</th>
+                    <th>Senha</th>
+                    <th>Vendas Totais</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody id="tabela-usuarios"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    window.onload = function() {
+        if(localStorage.getItem('admin_logado') === 'true') {
+            iniciarPainel();
+        }
+    };
+
+    function tentarLoginAdmin() {
+        const u = document.getElementById('adm-user').value;
+        const p = document.getElementById('adm-pass').value;
+        const manter = document.getElementById('adm-keep').checked;
+
+        if(u === "adriana" && p === "jamy27090306") {
+            if(manter) localStorage.setItem('admin_logado', 'true');
+            iniciarPainel();
+        } else {
+            alert("Senha master incorreta!");
+        }
+    }
+
+    function iniciarPainel() {
+        document.getElementById('login-admin').style.display = 'none';
+        document.getElementById('conteudo-master').style.display = 'block';
+        carregarDadosMaster();
+        // Atualiza automático a cada 10 segundos para ver quem entra/sai
+        setInterval(carregarDadosMaster, 10000);
+    }
+
+    function carregarDadosMaster() {
+        const users = JSON.parse(localStorage.getItem('usuarios_sistema')) || {};
+        const listaU = Object.keys(users);
+        if(!listaU.includes('adriana')) listaU.push('adriana');
+
+        const agora = new Date();
+        const agoraMS = Date.now();
+        let totalGeralHoje = 0;
+        let totalGeralMes = 0;
+        let ranking = {};
+
+        const tbody = document.getElementById('tabela-usuarios');
+        tbody.innerHTML = '';
+
+        listaU.forEach(u => {
+            const vendas = JSON.parse(localStorage.getItem(u + '_db')) || [];
+            
+            // BUSCA O STATUS (Online se teve atividade nos últimos 40 segundos)
+            const ultimoAcesso = localStorage.getItem(u + '_ultimo_acesso') || 0;
+            const isOnline = (agoraMS - parseInt(ultimoAcesso)) < 40000; 
+
+            const statusHTML = isOnline 
+                ? '<span style="color:var(--green); font-size:0.7rem; font-weight:bold;"><span class="status-dot" style="background:var(--green); box-shadow: 0 0 5px var(--green)"></span>Online</span>' 
+                : '<span style="color:#666; font-size:0.7rem;"><span class="status-dot" style="background:#444"></span>Offline</span>';
+
+            let totalUser = 0;
+            vendas.forEach(v => {
+                const dataV = new Date(v.data);
+                totalUser += v.valor;
+                if(dataV.toDateString() === agora.toDateString()) totalGeralHoje += v.valor;
+                if(dataV.getMonth() === agora.getMonth() && dataV.getFullYear() === agora.getFullYear()) totalGeralMes += v.valor;
+            });
+
+            ranking[u] = totalUser;
+            const senhaExibida = u === 'adriana' ? '********' : (users[u] || '---');
+            
+            tbody.innerHTML += `
+                <tr>
+                    <td>
+                        <strong style="font-size: 1.1rem;">${u.toUpperCase()}</strong><br>
+                        ${statusHTML}
+                    </td>
+                    <td style="color: var(--accent); font-family: monospace;">${senhaExibida}</td>
+                    <td style="font-weight: bold; color: var(--green);">R$ ${totalUser.toFixed(2)}</td>
+                    <td>
+                        ${u !== 'adriana' ? `<button class="btn btn-del" onclick="removerUsuario('${u}')">Excluir</button>` : '<span style="color:var(--gold)">Admin Master</span>'}
+                    </td>
+                </tr>
+            `;
+        });
+
+        document.getElementById('total-hoje').innerText = `R$ ${totalGeralHoje.toFixed(2)}`;
+        document.getElementById('total-mes').innerText = `R$ ${totalGeralMes.toFixed(2)}`;
+        
+        const vendedoresComVenda = Object.keys(ranking).filter(v => ranking[v] > 0);
+        if(vendedoresComVenda.length > 0) {
+            const top = vendedoresComVenda.reduce((a, b) => ranking[a] > ranking[b] ? a : b);
+            document.getElementById('top-vendedor').innerText = top.toUpperCase();
+        }
+    }
+
+    function removerUsuario(u) {
+        if(confirm(`ATENÇÃO: Deseja deletar o usuário ${u}? Isso apagará TODAS as vendas dele do sistema.`)) {
+            let users = JSON.parse(localStorage.getItem('usuarios_sistema')) || {};
+            delete users[u];
+            localStorage.setItem('usuarios_sistema', JSON.stringify(users));
+            
+            // Limpa os dados dele
+            localStorage.removeItem(u + '_db');
+            localStorage.removeItem(u + '_pend');
+            localStorage.removeItem(u + '_logs');
+            localStorage.removeItem(u + '_ultimo_acesso');
+            
+            carregarDadosMaster();
+        }
+    }
+
+    function logoutAdmin() {
+        localStorage.removeItem('admin_logado');
+        location.reload();
+    }
+</script>
+
+</body>
+</html>
